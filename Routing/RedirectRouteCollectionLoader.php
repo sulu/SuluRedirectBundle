@@ -34,9 +34,15 @@ final readonly class RedirectRouteCollectionLoader implements RouteCollectionFor
         // server encodes the url and symfony does not encode it
         // symfony decodes this data here https://github.com/symfony/symfony/blob/v5.2.3/src/Symfony/Component/Routing/Matcher/UrlMatcher.php#L88
         $pathInfo = \rawurldecode($request->getPathInfo());
-        $path = \str_replace('.' . $request->getRequestFormat(), '', $pathInfo);
 
-        $redirectRoute = $this->redirectRouteRepository->findEnabledBySource($path, $request->getHost());
+        // a redirect for the full path (e.g. "/downloads/brochure.pdf") wins over one without the format
+        $redirectRoute = $this->redirectRouteRepository->findEnabledBySource($pathInfo, $request->getHost());
+
+        $formatSuffix = '.' . $request->getRequestFormat();
+        if (!$redirectRoute && \str_ends_with($pathInfo, $formatSuffix)) {
+            $path = \substr($pathInfo, 0, -\strlen($formatSuffix));
+            $redirectRoute = $this->redirectRouteRepository->findEnabledBySource($path, $request->getHost());
+        }
 
         if (!$redirectRoute) {
             return new RouteCollection();

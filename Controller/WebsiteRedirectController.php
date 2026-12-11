@@ -37,6 +37,11 @@ class WebsiteRedirectController
         $requestFormat = $request->getRequestFormat(null);
         $formatSuffix = $requestFormat ? ('.' . $requestFormat) : '';
 
+        // the source already contains the format (e.g. "/downloads/brochure.pdf"): the target is used as it is
+        if ('' !== $formatSuffix && \str_ends_with(\mb_strtolower($redirectRoute->getSource()), \mb_strtolower($formatSuffix))) {
+            $formatSuffix = '';
+        }
+
         $url = [
             $redirectRoute->getTarget(),
             $formatSuffix,
