@@ -120,4 +120,36 @@ class RedirectControllerTest extends TestCase
         );
         $this->assertEquals($statusCode, $response->getStatusCode());
     }
+
+    public function testRedirectWithFormat(): void
+    {
+        $request = Request::create('http://captain-sulu.io/test.json');
+        $request->setRequestFormat('json');
+
+        $redirectRoute = $this->prophesize(RedirectRouteInterface::class);
+        $redirectRoute->getSource()->willReturn('/test');
+        $redirectRoute->getTarget()->willReturn('/target');
+        $redirectRoute->getStatusCode()->willReturn(301);
+
+        $response = $this->controller->redirect($request, $redirectRoute->reveal());
+
+        $this->assertSame('/target.json', $response->getTargetUrl());
+    }
+
+    public function testRedirectSourceWithFormat(): void
+    {
+        $target = '/media/1/download/brochure-2026.pdf';
+
+        $request = Request::create('http://captain-sulu.io/downloads/Brochure.PDF');
+        $request->setRequestFormat('pdf');
+
+        $redirectRoute = $this->prophesize(RedirectRouteInterface::class);
+        $redirectRoute->getSource()->willReturn('/downloads/brochure.pdf');
+        $redirectRoute->getTarget()->willReturn($target);
+        $redirectRoute->getStatusCode()->willReturn(301);
+
+        $response = $this->controller->redirect($request, $redirectRoute->reveal());
+
+        $this->assertSame($target, $response->getTargetUrl());
+    }
 }

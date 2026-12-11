@@ -107,4 +107,72 @@ class RedirectRouteCollectionLoaderTest extends TestCase
         $result = $this->loader->getRouteCollectionForRequest($request);
         $this->assertCount(0, $result);
     }
+
+    public function testGetRouteCollectionForRequestSourceWithFormat(): void
+    {
+        $pathInfo = '/downloads/brochure.pdf';
+        $uuid = '123-123-123';
+
+        $request = Request::create($pathInfo);
+        $request->setRequestFormat('pdf');
+
+        $redirectRoute = $this->prophesize(RedirectRouteInterface::class);
+        $redirectRoute->getId()->willReturn($uuid);
+
+        $repository = $this->prophesize(RedirectRouteRepositoryInterface::class);
+        $repository->findEnabledBySource($pathInfo, 'localhost')->willReturn($redirectRoute->reveal());
+        $repository->findEnabledBySource('/downloads/brochure', 'localhost')->shouldNotBeCalled();
+
+        $loader = new RedirectRouteCollectionLoader($repository->reveal());
+        $result = $loader->getRouteCollectionForRequest($request);
+        $this->assertCount(1, $result);
+
+        $route = $result->get('sulu_redirect.' . $uuid);
+        $this->assertNotNull($route);
+        $this->assertSame($pathInfo, $route->getPath());
+        $this->assertEquals(
+            [
+                '_controller' => 'sulu_redirect.controller.redirect::redirect',
+                'redirectRoute' => $redirectRoute->reveal(),
+            ],
+            $route->getDefaults()
+        );
+    }
+
+    public function testGetRouteCollectionForRequestSourceWithoutFormat(): void
+    {
+        $uuid = '123-123-123';
+
+        $request = Request::create('/test.json');
+        $request->setRequestFormat('json');
+
+        $redirectRoute = $this->prophesize(RedirectRouteInterface::class);
+        $redirectRoute->getId()->willReturn($uuid);
+
+        $repository = $this->prophesize(RedirectRouteRepositoryInterface::class);
+        $repository->findEnabledBySource('/test.json', 'localhost')->willReturn(null);
+        $repository->findEnabledBySource('/test', 'localhost')->willReturn($redirectRoute->reveal());
+
+        $loader = new RedirectRouteCollectionLoader($repository->reveal());
+        $result = $loader->getRouteCollectionForRequest($request);
+        $this->assertCount(1, $result);
+
+        $route = $result->get('sulu_redirect.' . $uuid);
+        $this->assertNotNull($route);
+        $this->assertSame('/test.json', $route->getPath());
+    }
+
+    public function testGetRouteCollectionForRequestFormatOnlyRemovedAtTheEnd(): void
+    {
+        $request = Request::create('/test.json/test.json');
+        $request->setRequestFormat('json');
+
+        $repository = $this->prophesize(RedirectRouteRepositoryInterface::class);
+        $repository->findEnabledBySource('/test.json/test.json', 'localhost')->willReturn(null);
+        $repository->findEnabledBySource('/test.json/test', 'localhost')->shouldBeCalled()->willReturn(null);
+
+        $loader = new RedirectRouteCollectionLoader($repository->reveal());
+        $result = $loader->getRouteCollectionForRequest($request);
+        $this->assertCount(0, $result);
+    }
 }
